@@ -1,0 +1,3 @@
+- [] grafici e analytics per vedere increase o decrease
+- [] inquadramento dei pasti per capire le calorie (abbastanza potenza?)
+- [] calcolo automatico di kcal bruciate e ingerite

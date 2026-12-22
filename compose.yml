@@ -1,0 +1,76 @@
+name: trhacker
+
+services:
+  trhacker-app:
+    build:
+      context: .
+      target: app
+    image: trhacker-app
+    container_name: trhacker-app
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      trhacker-db:
+        condition: service_healthy
+      trhacker-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  trhacker-caddy:
+    build:
+      context: .
+      target: caddy
+    image: trhacker-caddy
+    container_name: trhacker-caddy
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${HTTP_PORT:-8000}:80"
+      - "${APP_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+    volumes:
+      - trhacker-caddy-data:/data
+    depends_on:
+      trhacker-app:
+        condition: service_healthy
+
+  trhacker-db:
+    image: mysql:8.4
+    container_name: trhacker-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - trhacker-db-data:/var/lib/mysql
+    healthcheck:
+      # Via TCP: durante l'inizializzazione MySQL risponde solo sul socket.
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e 'SELECT 1' \"$$MYSQL_DATABASE\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  trhacker-redis:
+    image: redis:8-alpine
+    container_name: trhacker-redis
+    restart: unless-stopped
+    volumes:
+      - trhacker-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  trhacker-db-data:
+  trhacker-redis-data:
+  trhacker-caddy-data:

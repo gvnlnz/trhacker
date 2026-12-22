@@ -1,0 +1,25 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+
+    paths:
+        - app/
+
+    # Lo schema principale nasce dagli script SQL eseguiti dalla migration create_gestionale_schema
+    squashedMigrationsPath:
+        - database/sql
+
+    # Legge i cast dal metodo casts() dei modelli (per esempio date:Y-m-d diventa Carbon)
+    parseModelCastsMethod: true
+
+    # Level 9 is the highest level
+    level: 7
+
+#    ignoreErrors:
+#        - '#PHPDoc tag @var#'
+#
+#    excludePaths:
+#        - ./*/*/FileToBeExcluded.php
+#
+#    checkMissingIterableValueType: false

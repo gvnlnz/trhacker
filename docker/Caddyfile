@@ -1,0 +1,14 @@
+{$SITE_ADDRESS::80} {
+	root * /app/public
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	php_fastcgi trhacker-app:9000
+	file_server
+}
