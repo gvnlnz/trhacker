@@ -1,58 +1,93 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Trhacker
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Diario personale self-hosted per allenamenti e pasti, con interfaccia in italiano.
 
-## About Laravel
+## Funzionalità
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Diario**: calendario mensile con giorni di allenamento, giorni di riposo e pasti registrati.
+- **Allenamenti**: esercizi, serie, ripetizioni e note. Scegliendo il tipo di giornata (spinta, tirata, petto-spalle-tricipiti, bicipiti-schiena-gambe o libero) l'app propone gli esercizi. Lo storico è filtrabile per tipo.
+- **Pasti**: colazione, merende, pranzo, cena e pasti extra. Ogni cibo ha le sue categorie (verdura, proteina, carboidrato...) e viene riproposto negli inserimenti successivi.
+- **Esportazione**: copia negli appunti in Markdown o JSON.
+- **API**: accesso in sola lettura tramite token personali.
+- **Privacy**: peso, età e altezza sono facoltativi e restano nel browser. Vengono aggiunti solo ai dati copiati dall'interfaccia.
+- **Multiutente, senza registrazione**: gli account si creano da riga di comando.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Self-hosting
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Servono Docker con Docker Compose e Git. Lo stack comprende app, Caddy, MySQL e Redis.
 
-## Learning Laravel
+1. Clona la repo e crea il file di configurazione:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+   ```bash
+   git clone https://github.com/gvnlnz/trhacker.git
+   cd trhacker
+   cp .env.example .env
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+2. Genera la chiave dell'applicazione:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+   ```bash
+   echo "base64:$(openssl rand -base64 32)"
+   ```
 
-## Agentic Development
+3. Modifica questi valori in `.env`:
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+   ```dotenv
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_KEY=base64:...        # la chiave appena generata
+   DB_PASSWORD=...           # una password a tua scelta
+   ```
 
-```bash
-composer require laravel/boost --dev
+4. Avvia lo stack e crea il tuo utente:
 
-php artisan boost:install
+   ```bash
+   docker compose up -d --build
+   docker compose exec trhacker-app php artisan user:create mario
+   ```
+
+L'app è su <http://localhost:8000>. Le migrazioni vengono eseguite a ogni avvio.
+
+### Dominio e HTTPS
+
+Di default l'app è raggiungibile solo dalla macchina che la ospita. Per esporla su un dominio, punta il DNS al server, apri le porte 80 e 443 e imposta in `.env`:
+
+```dotenv
+APP_URL=https://trhacker.example.com
+SITE_ADDRESS=trhacker.example.com
+APP_BIND=0.0.0.0
+HTTP_PORT=80
+HTTPS_PORT=443
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Riesegui `docker compose up -d`: Caddy ottiene e rinnova il certificato da solo.
 
-## Contributing
+### Aggiornamento
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+git pull
+docker compose up -d --build
+```
 
-## Code of Conduct
+## API
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Crea un token dalla pagina **API** dell'app e invialo nell'header `Authorization`:
 
-## Security Vulnerabilities
+```bash
+curl -H "Authorization: Bearer IL_TUO_TOKEN" \
+  "http://localhost:8000/api/v1/days/2026-01-31?format=markdown"
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Endpoint (`GET`) | Contenuto |
+| --- | --- |
+| `/api/v1/days/{data}` | Allenamenti e pasti della giornata |
+| `/api/v1/days/{data}/workouts` | Solo gli allenamenti |
+| `/api/v1/days/{data}/meals` | Solo i pasti |
+| `/api/v1/workouts?from=&to=` | Elenco allenamenti, date facoltative |
+| `/api/v1/workouts/{id}` | Un singolo allenamento |
 
-## License
+Le date sono in formato `AAAA-MM-GG`. La risposta è in JSON, salvo `?format=markdown`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Licenza
+
+[MIT](LICENSE)
